@@ -5,7 +5,7 @@ import { GiftStreaks } from '../lib/gift-streak.js';
 import { LiveRoom, toGift } from '../lib/live-room.js';
 import { createSynthesizer, escapeXml, splitText } from '../lib/tts.js';
 import { resolveUsername } from '../lib/username.js';
-import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech, cleanName, hasBlockedWord } from '../public/speech.js';
+import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech, cleanName, hasBlockedWord, replaceWords } from '../public/speech.js';
 
 const user = { name: 'Lan Anh', username: 'lananh' };
 
@@ -152,4 +152,27 @@ test('phòng live: báo offline, và tự nối lại khi rớt mạng', async (
 test('nhận diện quà combo', () => {
   assert.equal(toGift({ gift: { type: 1 }, repeatCount: 3, repeatEnd: 1 }).combo, true);
   assert.equal(toGift({ gift: { combo: false, type: 2 } }).count, 1);
+});
+
+test('thay từ: nguyên từ, không phân biệt hoa thường, ký hiệu khớp mọi chỗ', () => {
+  const list = [
+    { from: 'ko', to: 'không' }, { from: 'ko sao', to: 'ổn mà' }, { from: '❤️', to: 'thả tim' },
+    { from: '$', to: 'đô' }, { from: 'c++', to: 'xê cộng' }, { from: '', to: 'x' }, { from: 'haha', to: '' },
+  ];
+  const swap = (text) => replaceWords(text, list).replace(/\s+/g, ' ').trim();
+  assert.equal(swap('KO biết, kon ko?'), 'không biết, kon không?');
+  assert.equal(swap('ko  sao đâu'), 'ổn mà đâu');
+  assert.equal(swap('đẹp❤❤️❤ quá'), 'đẹp thả tim quá');
+  assert.equal(swap('5$ học C++ haha'), '5 đô học xê cộng');
+  assert.equal(swap('a b'), 'a b');
+  assert.equal(replaceWords('ko', [{ from: 'ko', to: '$& $1' }]), '$& $1');
+});
+
+test('thay từ áp dụng cho bình luận, tên quà và tên người; từ cấm đã thay thì vẫn đọc', () => {
+  const settings = { ...DEFAULT_SETTINGS, replacements: [
+    { from: 'rose', to: 'hoa hồng' }, { from: 'đm', to: 'trời ơi' }, { from: '★', to: 'sao' },
+  ] };
+  assert.equal(buildSpeech({ type: 'gift', user, giftName: 'Rose', count: 2 }, settings), 'Cảm ơn Lan Anh đã tặng 2 hoa hồng');
+  assert.equal(buildSpeech({ type: 'comment', user, text: 'ĐM hay' }, settings), 'Lan Anh nói: trời ơi hay');
+  assert.equal(buildSpeech({ type: 'follow', user: { name: '★Bin' } }, settings), 'Cảm ơn sao Bin đã theo dõi kênh');
 });

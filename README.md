@@ -20,7 +20,7 @@ Mở `http://localhost:3000/?user=tenkenh` để tự kết nối, tiện khi d�
 - `lib/live-room.js` vào phòng live bằng thư viện [tiktok-live-connector](https://github.com/zerodytrash/TikTok-Live-Connector), tự nối lại khi rớt mạng.
 - `lib/gift-streak.js` gom combo quà để chỉ đọc một lần với tổng số.
 - `lib/tts.js` tạo giọng bằng Microsoft Edge TTS, lỗi thì chuyển sang Google. Không cần khoá API.
-- `public/speech.js` lọc emoji, link, từ cấm và xếp hàng đợi: quà trước, theo dõi và chia sẻ sau, bình luận cuối.
+- `public/speech.js` thay từ theo bảng của bạn (ví dụ "ko" thành "không"), lọc emoji, link, từ cấm và xếp hàng đợi: quà trước, theo dõi và chia sẻ sau, bình luận cuối.
 
 ## Cấu hình (tuỳ chọn)
 

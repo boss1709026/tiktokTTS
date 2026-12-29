@@ -55,6 +55,13 @@
       <label class="check"><input type="checkbox" name="share"> Chia sẻ</label>
 
       <details>
+        <summary>Thay từ khi đọc</summary>
+        <p class="muted">Gặp từ hoặc ký tự bên trái thì đọc thành từ bên phải. Để trống bên phải thì không đọc từ đó.</p>
+        <ul id="replacements"></ul>
+        <button type="button" id="add-replacement">Thêm từ</button>
+      </details>
+
+      <details>
         <summary>Sửa câu đọc và bộ lọc</summary>
         <label>Câu bình luận <input name="templates.comment" maxlength="120"></label>
         <label>Câu tặng quà <input name="templates.gift" maxlength="120"></label>

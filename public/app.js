@@ -12,9 +12,15 @@ const form = $('settings');
 function loadSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY)) ?? {}; } catch { /* dữ liệu hỏng thì dùng mặc định */ }
-  return { ...DEFAULT_SETTINGS, ...saved, templates: { ...DEFAULT_SETTINGS.templates, ...saved.templates } };
+  return {
+    ...DEFAULT_SETTINGS,
+    ...saved,
+    templates: { ...DEFAULT_SETTINGS.templates, ...saved.templates },
+    replacements: (Array.isArray(saved.replacements) ? saved.replacements : DEFAULT_SETTINGS.replacements).map((entry) => ({ ...entry })),
+  };
 }
 let settings = loadSettings();
+const saveSettings = () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 function showSettings() {
   for (const field of form.elements) {
@@ -24,8 +30,38 @@ function showSettings() {
     if (field.type === 'checkbox') field.checked = value;
     else field.value = value;
   }
+  $('replacements').replaceChildren(...settings.replacements.map(replacementRow));
   showOutputs();
 }
+
+function replacementRow(entry) {
+  const row = el('li');
+  const field = (key, label, placeholder) => {
+    const input = Object.assign(el('input'), { value: entry[key], placeholder, maxLength: 60, autocomplete: 'off' });
+    input.setAttribute('aria-label', label);
+    input.addEventListener('input', () => { entry[key] = input.value; saveSettings(); });
+    return input;
+  };
+  const arrow = el('span', 'muted', '→');
+  arrow.setAttribute('aria-hidden', 'true');
+  const remove = Object.assign(el('button', '', 'Xoá'), { type: 'button' });
+  remove.addEventListener('click', () => {
+    settings.replacements.splice(settings.replacements.indexOf(entry), 1);
+    row.remove();
+    saveSettings();
+    $('add-replacement').focus();
+  });
+  row.append(field('from', 'Từ hoặc ký tự gốc', 'ko'), arrow, field('to', 'Đọc thành', 'không'), remove);
+  return row;
+}
+
+$('add-replacement').addEventListener('click', () => {
+  const entry = { from: '', to: '' };
+  settings.replacements.push(entry);
+  const row = replacementRow(entry);
+  $('replacements').append(row);
+  row.querySelector('input').focus();
+});
 
 function showOutputs() {
   form.rate.parentElement.querySelector('output').value = `${settings.rate}x`;
@@ -41,7 +77,7 @@ form.addEventListener('input', ({ target }) => {
   else if (target.type === 'number') settings[group] = Math.min(50, Math.max(1, Math.round(target.valueAsNumber) || DEFAULT_SETTINGS[group]));
   else if (target.type === 'range') settings[group] = target.valueAsNumber;
   else settings[group] = target.value;
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  saveSettings();
   showOutputs();
   audio.volume = settings.volume;
   audio.playbackRate = settings.rate;

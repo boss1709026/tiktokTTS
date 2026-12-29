@@ -12,12 +12,43 @@ export const DEFAULT_SETTINGS = {
     share: 'Cảm ơn {ten} đã chia sẻ phiên live',
   },
   blockedWords: 'địt, lồn, cặc, đm, vcl, đụ',
+  replacements: [
+    { from: 'ko', to: 'không' },
+    { from: 'đc', to: 'được' },
+    { from: 'dc', to: 'được' },
+    { from: 'mn', to: 'mọi người' },
+  ],
   maxComments: 8,
 };
 
 const NAME_LIMIT = 30;
 const COMMENT_LIMIT = 150;
 const UNKNOWN_NAME = 'một bạn';
+
+// Bỏ ký tự chọn kiểu emoji (U+FE0F) để "❤" và "❤️" được coi là một.
+const normalize = (text) => String(text ?? '').normalize('NFKC').replace(/\uFE0F/g, '');
+
+/**
+ * Đổi từ hoặc ký tự theo bảng của người dùng. Mục toàn chữ và số chỉ khớp nguyên từ ("ko" không đụng
+ * tới "kon"); mục có ký hiệu hoặc emoji khớp ở mọi chỗ, và một chuỗi lặp liền nhau chỉ đọc một lần.
+ */
+export function replaceWords(text, replacements = []) {
+  const entries = replacements
+    .map(({ from, to }) => ({ from: normalize(from).trim(), to: normalize(to).trim() }))
+    .filter(({ from }) => from)
+    .sort((a, b) => b.from.length - a.from.length);
+  const source = normalize(text).replace(/https?:\/\/\S+/gi, ' ');
+  if (!entries.length) return source;
+  const isWord = (from) => /^[\p{L}\p{M}\p{N}\s]+$/u.test(from);
+  const pattern = entries.map(({ from }) => {
+    const escaped = from.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&').replace(/\s+/g, '\\s+');
+    return isWord(from) ? `(?<![\\p{L}\\p{M}\\p{N}])(${escaped})(?![\\p{L}\\p{M}\\p{N}])` : `(${escaped})(?:\\s*${escaped})*`;
+  }).join('|');
+  return source.replace(new RegExp(pattern, 'giu'), (match, ...groups) => {
+    const { from, to } = entries[groups.slice(0, entries.length).findIndex((group) => group !== undefined)];
+    return isWord(from) ? to : ` ${to} `;
+  });
+}
 
 function tidy(text) {
   return String(text ?? '')
@@ -45,9 +76,9 @@ export function hasBlockedWord(text, blockedWords) {
   return blockedWords.split(/[,\n]/).map(words).some((word) => word.trim() && haystack.includes(word));
 }
 
-export function cleanName(user, blockedWords = '') {
+export function cleanName(user, blockedWords = '', replacements = []) {
   for (const candidate of [user?.name, user?.username]) {
-    const name = cut(tidy(candidate).replace(/[.:/\-]+/g, ' ').replace(/\s+/g, ' ').trim(), NAME_LIMIT);
+    const name = cut(tidy(replaceWords(candidate, replacements)).replace(/[.:/\-]+/g, ' ').replace(/\s+/g, ' ').trim(), NAME_LIMIT);
     if (hasContent(name) && !hasBlockedWord(name, blockedWords)) return name;
   }
   return UNKNOWN_NAME;
@@ -56,16 +87,18 @@ export function cleanName(user, blockedWords = '') {
 /** Trả về câu cần đọc, hoặc null nếu sự kiện này không nên đọc. */
 export function buildSpeech(event, settings) {
   if (!settings[event.type]) return null;
-  const values = { ten: cleanName(event.user, settings.blockedWords) };
+  const values = { ten: cleanName(event.user, settings.blockedWords, settings.replacements) };
 
   if (event.type === 'comment') {
-    if (hasBlockedWord(event.text, settings.blockedWords)) return null;
-    values.noidung = cut(tidy(event.text), COMMENT_LIMIT);
+    // Thay từ trước rồi mới lọc, để từ cấm đã được thay bằng từ khác vẫn đọc được.
+    const text = replaceWords(event.text, settings.replacements);
+    if (hasBlockedWord(text, settings.blockedWords)) return null;
+    values.noidung = cut(tidy(text), COMMENT_LIMIT);
     if (!hasContent(values.noidung)) return null;
   }
   if (event.type === 'gift') {
     values.soluong = String(event.count);
-    values.qua = tidy(event.giftName) || 'món quà';
+    values.qua = tidy(replaceWords(event.giftName, settings.replacements)) || 'món quà';
   }
   const template = settings.templates[event.type] || DEFAULT_SETTINGS.templates[event.type];
   const sentence = template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
