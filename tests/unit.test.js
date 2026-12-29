@@ -84,19 +84,38 @@ test('hàng đợi ưu tiên quà và bỏ bình luận cũ', () => {
   assert.deepEqual(queue.items.map(({ id }) => id), [5, 6, 4, 2, 3]);
 });
 
-test('TTS: chuyển sang Google khi Edge lỗi, có cache, không cache lỗi', async () => {
-  let calls = 0;
-  const edge = async () => { throw new Error('mất mạng'); };
-  const synth = createSynthesizer({ edge, google: async () => { calls += 1; return Buffer.from('mp3'); } });
-  await synth('chào', 'hoaimy');
-  assert.equal(String(await synth('chào', 'hoaimy')), 'mp3');
-  assert.equal(calls, 1);
+test('TTS: chuyển sang Google khi Edge lỗi hoặc quá chậm, và không nhớ bản dự phòng', async () => {
+  let mode = 'fail';
+  const edge = () => (mode === 'fail' ? Promise.reject(new Error('mất mạng')) : mode === 'hang' ? new Promise(() => {}) : Promise.resolve('edge'));
+  const synth = createSynthesizer({ edge, google: async () => 'google', edgeDeadlineMs: 20 });
+  assert.deepEqual(await synth('a'), { audio: 'google', voice: 'google' });
+  mode = 'hang';
+  assert.equal((await synth('a')).voice, 'google');
+  mode = 'ok';
+  assert.deepEqual(await synth('a'), { audio: 'edge', voice: 'hoaimy' });
+});
 
+test('TTS: nhớ câu đã tạo, không nhớ lỗi', async () => {
+  let calls = 0;
   let broken = true;
-  const flaky = createSynthesizer({ edge, google: async () => { if (broken) throw new Error('x'); return Buffer.from('ok'); } });
-  await assert.rejects(flaky('chào'));
+  const google = async () => { calls += 1; if (broken) throw new Error('x'); return 'ok'; };
+  const synth = createSynthesizer({ google });
+  await assert.rejects(synth('a', 'google'));
   broken = false;
-  assert.equal(String(await flaky('chào')), 'ok');
+  await synth('a', 'google');
+  await synth('a', 'google');
+  assert.equal(calls, 2);
+});
+
+test('TTS: Edge hỏng 3 lần liên tiếp thì tạm ngừng gọi, rồi tự thử lại', async () => {
+  let calls = 0;
+  const edge = async () => { calls += 1; throw new Error('quá tải'); };
+  const synth = createSynthesizer({ edge, google: async () => 'google', edgePauseMs: 30 });
+  for (const text of ['1', '2', '3', '4', '5']) await synth(text);
+  assert.equal(calls, 3);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await synth('6');
+  assert.equal(calls, 4);
 });
 
 test('TTS: thoát ký tự XML và cắt câu dài', () => {

@@ -26,8 +26,9 @@ export function createServer({ synthesize = createSynthesizer(), createRoom = (n
     if (!text || text.length > MAX_TEXT) return res.status(400).json({ error: `Nội dung phải từ 1 đến ${MAX_TEXT} ký tự.` });
     if (typeof voice !== 'string' || !Object.hasOwn(VOICES, voice)) return res.status(400).json({ error: 'Giọng đọc không hợp lệ.' });
     try {
-      const audio = await synthesize(text, voice);
-      res.set('Cache-Control', 'private, max-age=3600').type('audio/mpeg').send(audio);
+      const { audio, voice: spokenBy } = await synthesize(text, voice);
+      const cacheControl = spokenBy === voice ? 'private, max-age=3600' : 'no-store';
+      res.set({ 'Cache-Control': cacheControl, 'X-Voice': spokenBy }).type('audio/mpeg').send(audio);
     } catch (err) {
       console.error('[TTS]', err?.message ?? err);
       res.status(502).json({ error: 'Không tạo được giọng đọc.' });
