@@ -20,64 +20,90 @@
       </div>
     </form>
     <p id="status" class="status" data-state="idle" role="status"><span id="status-text">Chưa kết nối</span></p>
+    <button id="unlock" class="primary" hidden>Bật tiếng</button>
   </header>
 
+  <nav id="tabs" aria-label="Các mục">
+    <a href="#/live">Phiên live</a>
+    <a href="#/giong-doc">Giọng đọc</a>
+    <a href="#/cau-doc">Câu đọc</a>
+    <a href="#/qua">Quà đã lưu <span id="gift-count" class="count">0</span></a>
+    <a href="#/thay-tu">Thay từ</a>
+    <a href="#/bo-loc">Bộ lọc</a>
+  </nav>
+
   <main>
-    <section class="stage" aria-label="Đang đọc">
-      <p id="now-label" class="now-label">Sẵn sàng</p>
-      <p id="now-text" class="now-text">Nhập username rồi bấm Kết nối. Bình luận và quà tặng sẽ được đọc ở đây.</p>
-      <div class="controls">
-        <button id="unlock" class="primary" hidden>Bật tiếng</button>
-        <button id="pause" aria-pressed="false">Tạm dừng</button>
-        <button id="skip" disabled>Bỏ qua</button>
-        <button id="clear" disabled>Xoá hàng đợi</button>
-        <span id="queue-count" class="muted"></span>
-      </div>
-    </section>
+    <div class="page" data-route="live">
+      <section class="stage" aria-label="Đang đọc">
+        <p id="now-label" class="now-label">Sẵn sàng</p>
+        <p id="now-text" class="now-text">Nhập username rồi bấm Kết nối. Bình luận và quà tặng sẽ được đọc ở đây.</p>
+        <div class="controls">
+          <button id="pause" aria-pressed="false">Tạm dừng</button>
+          <button id="skip" disabled>Bỏ qua</button>
+          <button id="clear" disabled>Xoá hàng đợi</button>
+          <span id="queue-count" class="muted"></span>
+        </div>
+      </section>
+      <section class="feed" aria-labelledby="feed-title">
+        <h2 id="feed-title">Diễn biến phiên live</h2>
+        <p id="feed-empty" class="muted">Chưa có sự kiện nào.</p>
+        <ol id="feed"></ol>
+      </section>
+    </div>
 
-    <section class="feed" aria-labelledby="feed-title">
-      <h2 id="feed-title">Diễn biến phiên live</h2>
-      <p id="feed-empty" class="muted">Chưa có sự kiện nào.</p>
-      <ol id="feed"></ol>
-    </section>
+    <form id="settings">
+      <section class="page narrow" data-route="giong-doc" hidden>
+        <h2>Giọng đọc</h2>
+        <label>Giọng <select name="voice"></select></label>
+        <label>Tốc độ <output></output><input type="range" name="rate" min="0.7" max="1.8" step="0.1"></label>
+        <label>Âm lượng <output></output><input type="range" name="volume" min="0" max="1" step="0.05"></label>
+        <button type="button" id="test">Nghe thử</button>
+      </section>
 
-    <form id="settings" class="settings" aria-labelledby="settings-title">
-      <h2 id="settings-title">Giọng đọc</h2>
-      <label>Giọng <select name="voice"></select></label>
-      <label>Tốc độ <output></output><input type="range" name="rate" min="0.7" max="1.8" step="0.1"></label>
-      <label>Âm lượng <output></output><input type="range" name="volume" min="0" max="1" step="0.05"></label>
-      <button type="button" id="test">Nghe thử</button>
+      <section class="page narrow" data-route="cau-doc" hidden>
+        <h2>Câu đọc</h2>
+        <p class="muted">Bỏ chọn loại bạn không muốn đọc. Dùng {ten}, {noidung}, {soluong}, {qua} để chèn thông tin.</p>
+        <div class="sentence">
+          <label class="check"><input type="checkbox" name="comment"> Bình luận</label>
+          <input name="templates.comment" maxlength="120" aria-label="Câu đọc bình luận">
+        </div>
+        <div class="sentence">
+          <label class="check"><input type="checkbox" name="gift"> Tặng quà</label>
+          <input name="templates.gift" maxlength="120" aria-label="Câu đọc tặng quà">
+        </div>
+        <div class="sentence">
+          <label class="check"><input type="checkbox" name="follow"> Theo dõi</label>
+          <input name="templates.follow" maxlength="120" aria-label="Câu đọc theo dõi">
+        </div>
+        <div class="sentence">
+          <label class="check"><input type="checkbox" name="share"> Chia sẻ</label>
+          <input name="templates.share" maxlength="120" aria-label="Câu đọc chia sẻ">
+        </div>
+      </section>
 
-      <h2>Đọc khi có</h2>
-      <label class="check"><input type="checkbox" name="comment"> Bình luận</label>
-      <label class="check"><input type="checkbox" name="gift"> Tặng quà</label>
-      <label class="check"><input type="checkbox" name="follow"> Theo dõi</label>
-      <label class="check"><input type="checkbox" name="share"> Chia sẻ</label>
-
-      <details>
-        <summary>Quà đã lưu (<span id="gift-count">0</span>)</summary>
-        <p class="muted">Quà mới được lưu một lần khi có người tặng. Nhập tên bạn muốn đọc, để trống thì đọc tên gốc.</p>
+      <section class="page" data-route="qua" hidden>
+        <h2>Quà đã lưu</h2>
+        <p class="muted">Mỗi loại quà được lưu một lần khi có người tặng. Nhập tên bạn muốn đọc, để trống thì đọc tên gốc.</p>
         <ul id="gifts"></ul>
-      </details>
+        <p id="gifts-empty">Chưa có quà nào. Quà sẽ tự xuất hiện ở đây khi có người tặng.</p>
+      </section>
 
-      <details>
-        <summary>Thay từ khi đọc</summary>
+      <section class="page narrow" data-route="thay-tu" hidden>
+        <h2>Thay từ khi đọc</h2>
         <p class="muted">Gặp từ hoặc ký tự bên trái thì đọc thành từ bên phải. Để trống bên phải thì không đọc từ đó.</p>
         <ul id="replacements"></ul>
         <button type="button" id="add-replacement">Thêm từ</button>
-      </details>
+      </section>
 
-      <details>
-        <summary>Sửa câu đọc và bộ lọc</summary>
-        <label>Câu bình luận <input name="templates.comment" maxlength="120"></label>
-        <label>Câu tặng quà <input name="templates.gift" maxlength="120"></label>
-        <label>Câu theo dõi <input name="templates.follow" maxlength="120"></label>
-        <label>Câu chia sẻ <input name="templates.share" maxlength="120"></label>
-        <p class="muted">Dùng {ten}, {noidung}, {soluong}, {qua} để chèn thông tin.</p>
-        <label>Từ cấm, cách nhau bằng dấu phẩy <textarea name="blockedWords" rows="2"></textarea></label>
+      <section class="page narrow" data-route="bo-loc" hidden>
+        <h2>Bộ lọc</h2>
+        <label>Từ cấm, cách nhau bằng dấu phẩy <textarea name="blockedWords" rows="4"></textarea></label>
+        <p class="muted">Bình luận có từ cấm sẽ không được đọc.</p>
         <label>Số bình luận chờ đọc tối đa <input type="number" name="maxComments" min="1" max="50"></label>
-        <button type="button" id="reset">Khôi phục mặc định</button>
-      </details>
+        <p class="muted">Khi quá đông, bình luận cũ nhất bị bỏ qua. Quà không bao giờ bị bỏ.</p>
+        <button type="button" id="reset">Khôi phục mọi cài đặt mặc định</button>
+        <p class="muted">Danh sách quà đã lưu vẫn được giữ.</p>
+      </section>
     </form>
   </main>
   <script type="module" src="app.js"></script>

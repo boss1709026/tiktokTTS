@@ -105,7 +105,7 @@ function updateGifts(change) {
   gifts = loadGifts();
   if (change(gifts) === false) return false;
   localStorage.setItem(GIFTS_KEY, JSON.stringify(gifts));
-  $('gift-count').textContent = gifts.length;
+  showGiftCount();
   return true;
 }
 
@@ -135,7 +135,12 @@ function giftRow({ key, name, image, diamonds, say }) {
 
 function showGifts() {
   $('gifts').replaceChildren(...gifts.map(giftRow));
+  showGiftCount();
+}
+
+function showGiftCount() {
   $('gift-count').textContent = gifts.length;
+  $('gifts-empty').hidden = gifts.length > 0;
 }
 
 function saveGift(event) {
@@ -425,7 +430,27 @@ $('connect-form').addEventListener('submit', (event) => {
   connect(username);
 });
 
+// ---------- Tab ----------
+// Mỗi tab có đường dẫn riêng (#/qua, ...). Dùng hash để đổi tab mà không tải lại trang, nên không mất kết nối.
+const DEFAULT_ROUTE = 'live';
+
+function showRoute() {
+  const pages = [...document.querySelectorAll('.page')];
+  const wantedRoute = location.hash.replace(/^#\//, '');
+  const route = pages.some((page) => page.dataset.route === wantedRoute) ? wantedRoute : DEFAULT_ROUTE;
+  for (const page of pages) page.hidden = page.dataset.route !== route;
+  for (const link of $('tabs').children) {
+    if (link.hash === `#/${route}`) {
+      link.setAttribute('aria-current', 'page');
+      link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      document.title = `${link.firstChild.textContent.trim()} | Đọc TikTok Live`;
+    } else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', showRoute);
+
 // ---------- Khởi động ----------
+showRoute();
 const voices = await fetch('/api/voices').then((res) => res.json()).catch(() => []);
 form.voice.append(...voices.map(({ id, label }) => new Option(label, id)));
 if (!voices.some(({ id }) => id === settings.voice)) settings.voice = DEFAULT_SETTINGS.voice;

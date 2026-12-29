@@ -13,6 +13,8 @@ npm start
 
 Mở <http://localhost:3000>, nhập username của kênh **đang phát live** rồi bấm **Kết nối**.
 
+Các mục nằm ở từng tab có đường dẫn riêng: `#/live`, `#/giong-doc`, `#/cau-doc`, `#/qua`, `#/thay-tu`, `#/bo-loc`.
+
 Mở `http://localhost:3000/?user=tenkenh` để tự kết nối, tiện khi dùng làm Browser Source trong OBS.
 
 ## Cách hoạt động
