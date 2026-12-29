@@ -338,6 +338,22 @@ let wanted = null; // username đang muốn nghe; null là đã ngắt
 let channel = '';
 let viewers = 0;
 let retryDelay = 1_000;
+let spare = null; // kết nối mới đang chuẩn bị thay cho socket
+let rotateTimer = 0;
+let wasLive = false;
+let failures = 0;
+const MAX_FAILURES = 5;
+const SEEN_LIMIT = 2_000;
+const seen = new Set();
+
+/** Lúc đổi kết nối, cả hai kết nối cùng nhận một sự kiện nên phải lọc trùng theo id. */
+function isRepeat({ id }) {
+  if (!id || id === '0') return false;
+  if (seen.has(id)) return true;
+  seen.add(id);
+  if (seen.size > SEEN_LIMIT) seen.delete(seen.values().next().value);
+  return false;
+}
 
 function setStatus(state, message) {
   const text = {
@@ -357,8 +373,22 @@ function setStatus(state, message) {
 const handlers = {
   status({ state, message, username }) {
     if (username) channel = username;
+    if (state === 'live') {
+      wasLive = true;
+      failures = 0;
+      retryDelay = 1_000;
+    }
+    // Đang live mà lỗi thì tự nối lại vài lần, ví dụ khi máy chủ ký kết nối đang bận.
+    if (state === 'error' && wasLive && failures < MAX_FAILURES) {
+      failures += 1;
+      socket?.close();
+      return;
+    }
     // Lỗi hoặc hết live: không tự nối lại nữa, chờ người dùng bấm.
-    if (state === 'error' || state === 'offline') wanted = null;
+    if (state === 'error' || state === 'offline') {
+      wanted = null;
+      dropSpare();
+    }
     setStatus(state, message);
   },
   viewers({ count }) {
@@ -366,6 +396,7 @@ const handlers = {
     if ($('status').dataset.state === 'live') setStatus('live');
   },
   event({ event }) {
+    if (isRepeat(event)) return;
     addToFeed(event);
     if (event.type === 'gift') saveGift(event);
     const text = buildSpeech(event, settings, gifts);
@@ -373,30 +404,77 @@ const handlers = {
   },
 };
 
-function openSocket() {
-  const ws = socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => {
-    retryDelay = 1_000;
-    ws.send(JSON.stringify({ type: 'connect', username: wanted }));
-  };
+function createSocket() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'connect', username: wanted }));
   ws.onmessage = ({ data }) => {
-    if (socket !== ws || wanted === null) return;
+    if (wanted === null || (ws !== socket && ws !== spare)) return;
     const message = JSON.parse(data);
-    handlers[message.type]?.(message);
+    if (message.type === 'rotate') {
+      ws.rotateMs = message.afterMs;
+      if (ws === socket) scheduleRotation(ws.rotateMs);
+    }
+    else if (ws === spare && message.type === 'status') spareStatus(message);
+    else handlers[message.type]?.(message);
   };
   ws.onclose = () => {
-    if (socket !== ws) return;
-    socket = null;
-    if (wanted === null) return;
-    setStatus('reconnecting', 'Mất kết nối với máy chủ, đang thử lại...');
-    setTimeout(() => { if (wanted !== null && !socket) openSocket(); }, retryDelay);
-    retryDelay = Math.min(retryDelay * 2, 15_000);
+    if (ws === spare) retrySpare();
+    else if (ws === socket) reopen();
   };
+  return ws;
+}
+
+function openSocket() {
+  socket = createSocket();
+}
+
+function reopen() {
+  socket = null;
+  dropSpare();
+  if (wanted === null) return;
+  setStatus('reconnecting', 'Mất kết nối với máy chủ, đang thử lại...');
+  setTimeout(() => { if (wanted !== null && !socket) openSocket(); }, retryDelay);
+  retryDelay = Math.min(retryDelay * 2, 15_000);
+}
+
+// Đổi kết nối: mở kết nối mới song song, khi nó vào được phòng thì mới bỏ kết nối cũ.
+function scheduleRotation(afterMs) {
+  clearTimeout(rotateTimer);
+  rotateTimer = afterMs ? setTimeout(() => { spare = createSocket(); }, afterMs) : 0;
+}
+
+function spareStatus({ state }) {
+  if (state === 'live') {
+    const old = socket;
+    socket = spare;
+    spare = null;
+    old?.close();
+    scheduleRotation(socket.rotateMs);
+    handlers.status({ state, username: channel });
+  } else if (state === 'error' || state === 'offline') retrySpare();
+}
+
+/** Kết nối mới chưa vào được phòng thì thử lại sau; kết nối cũ vẫn đang dùng. */
+function retrySpare() {
+  dropSpare();
+  if (wanted !== null) scheduleRotation(8_000);
+}
+
+function dropSpare() {
+  clearTimeout(rotateTimer);
+  rotateTimer = 0;
+  const old = spare;
+  spare = null;
+  old?.close();
 }
 
 function connect(username) {
   wanted = username;
   viewers = 0;
+  wasLive = false;
+  failures = 0;
+  retryDelay = 1_000;
+  dropSpare();
   localStorage.setItem(USERNAME_KEY, username);
   setStatus('connecting');
   const old = socket;
@@ -407,6 +485,7 @@ function connect(username) {
 
 function disconnect() {
   wanted = null;
+  dropSpare();
   const old = socket;
   socket = null;
   old?.close();

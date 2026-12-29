@@ -8,8 +8,10 @@ import { resolveUsername } from './lib/username.js';
 
 const HEARTBEAT_MS = 30_000;
 const MAX_ROOMS = 50;
+/** Vercel đóng mọi kết nối sau 300 giây, nên báo trang mở kết nối mới trước lúc đó. */
+const VERCEL_ROTATE_MS = 270_000;
 
-export function createServer({ synthesize = createSynthesizer(), createRoom = (name) => new LiveRoom(name) } = {}) {
+export function createServer({ synthesize = createSynthesizer(), createRoom = (name) => new LiveRoom(name), rotateMs = 0 } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.static(fileURLToPath(new URL('./public', import.meta.url))));
@@ -101,6 +103,7 @@ export function createServer({ synthesize = createSynthesizer(), createRoom = (n
 
   wss.on('connection', (ws) => {
     ws.isAlive = true;
+    if (rotateMs) send(ws, { type: 'rotate', afterMs: rotateMs });
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('error', () => {});
     ws.on('close', () => { ws.request = null; leave(ws); });
@@ -119,12 +122,17 @@ export function createServer({ synthesize = createSynthesizer(), createRoom = (n
       ws.ping();
     }
   }, HEARTBEAT_MS);
+  heartbeat.unref();
   server.on('close', () => clearInterval(heartbeat));
 
   return { server, wss, rooms };
 }
 
+const { server } = createServer({ rotateMs: process.env.VERCEL ? VERCEL_ROTATE_MS : 0 });
+// Vercel dùng server được export này; khi chạy trên máy thì tự lắng nghe ở dưới.
+export default server;
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT) || 3000;
-  createServer().server.listen(port, () => console.log(`Mở trang web tại http://localhost:${port}`));
+  server.listen(port, () => console.log(`Mở trang web tại http://localhost:${port}`));
 }

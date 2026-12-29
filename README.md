@@ -45,3 +45,7 @@ Quà đã nhận, bảng thay từ và các cài đặt khác được lưu tron
 ```bash
 npm test
 ```
+
+## Chạy trên Vercel
+
+Dự án có sẵn `vercel.json`, chỉ cần kết nối repo với Vercel. Vercel đóng mỗi kết nối sau 5 phút, nên trang tự mở kết nối mới trước lúc đó và lọc sự kiện trùng.
