@@ -88,10 +88,14 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; al
 .settings details label > * { margin-top: 4px; }
 summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
 
-#replacements { display: grid; gap: 8px; padding: 0; margin-bottom: 0; list-style: none; }
-#replacements:empty { display: none; }
+#replacements, #gifts { display: grid; gap: 8px; padding: 0; margin-bottom: 0; list-style: none; }
+#replacements:empty, #gifts:empty { display: none; }
 #replacements li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 6px; align-items: center; }
-#replacements button { padding: 8px 12px; }
+#gifts { max-height: 420px; overflow-y: auto; }
+#gifts li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+#gifts img, #gifts .no-image { grid-row: span 2; width: 36px; height: 36px; border-radius: 8px; background: var(--line); object-fit: contain; }
+#gifts .gift-name { grid-column: 2 / -1; font-size: .9rem; overflow-wrap: anywhere; }
+#replacements button, #gifts button { padding: 8px 12px; }
 
 @media (max-width: 860px) {
   body { padding: 16px; }

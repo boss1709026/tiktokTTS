@@ -1,8 +1,9 @@
-import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech } from './speech.js';
+import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech, rememberGift } from './speech.js';
 
 const $ = (id) => document.getElementById(id);
 const FEED_LIMIT = 100;
 const SETTINGS_KEY = 'tiktok-tts.settings';
+const GIFTS_KEY = 'tiktok-tts.gifts';
 const USERNAME_KEY = 'tiktok-tts.username';
 const LABELS = { comment: 'Bình luận', gift: 'Tặng quà', follow: 'Theo dõi', share: 'Chia sẻ', test: 'Nghe thử' };
 
@@ -86,6 +87,72 @@ $('reset').addEventListener('click', () => {
   localStorage.removeItem(SETTINGS_KEY);
   settings = loadSettings();
   showSettings();
+});
+
+// ---------- Quà đã lưu ----------
+function loadGifts() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(GIFTS_KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+let gifts = loadGifts();
+
+/** Đọc lại bộ nhớ trước khi sửa, để hai tab mở cùng lúc không ghi đè quà của nhau. */
+function updateGifts(change) {
+  gifts = loadGifts();
+  if (change(gifts) === false) return false;
+  localStorage.setItem(GIFTS_KEY, JSON.stringify(gifts));
+  $('gift-count').textContent = gifts.length;
+  return true;
+}
+
+function giftRow({ key, name, image, diamonds, say }) {
+  const row = el('li');
+  row.dataset.key = key;
+  const placeholder = () => el('span', 'no-image');
+  const picture = image ? Object.assign(el('img'), { alt: '', referrerPolicy: 'no-referrer', src: image }) : placeholder();
+  picture.addEventListener('error', () => picture.replaceWith(placeholder()));
+  const title = el('span', 'gift-name', name || 'Chưa rõ tên');
+  title.append(' ', el('span', 'muted', [`ID ${key}`, diamonds && `${diamonds} xu`].filter(Boolean).join(', ')));
+  const input = Object.assign(el('input'), { value: say, placeholder: name || 'món quà', maxLength: 60, autocomplete: 'off' });
+  input.setAttribute('aria-label', `Đọc quà ${name || key} thành`);
+  input.addEventListener('input', () => updateGifts((list) => {
+    const gift = list.find((item) => item.key === key);
+    if (!gift) return false;
+    gift.say = input.value;
+  }));
+  const remove = Object.assign(el('button', '', 'Xoá'), { type: 'button' });
+  remove.addEventListener('click', () => {
+    updateGifts((list) => { list.splice(0, list.length, ...list.filter((item) => item.key !== key)); });
+    row.remove();
+  });
+  row.append(picture, title, input, remove);
+  return row;
+}
+
+function showGifts() {
+  $('gifts').replaceChildren(...gifts.map(giftRow));
+  $('gift-count').textContent = gifts.length;
+}
+
+function saveGift(event) {
+  if (!updateGifts((list) => rememberGift(list, event))) return;
+  // Chỉ thêm hoặc đổi đúng một dòng, để không làm mất con trỏ khi bạn đang nhập ở dòng khác.
+  const rows = [...$('gifts').children];
+  for (const gift of gifts) {
+    const row = rows.find(({ dataset }) => dataset.key === gift.key);
+    if (!row) $('gifts').prepend(giftRow(gift));
+    else if (gift.name && row.querySelector('.gift-name').textContent.startsWith('Chưa rõ tên')) row.replaceWith(giftRow(gift));
+  }
+}
+
+window.addEventListener('storage', ({ key }) => {
+  if (key !== GIFTS_KEY) return;
+  gifts = loadGifts();
+  showGifts();
 });
 
 // ---------- Đọc ----------
@@ -295,7 +362,8 @@ const handlers = {
   },
   event({ event }) {
     addToFeed(event);
-    const text = buildSpeech(event, settings);
+    if (event.type === 'gift') saveGift(event);
+    const text = buildSpeech(event, settings, gifts);
     if (text) enqueue({ type: event.type, text });
   },
 };
@@ -362,6 +430,7 @@ const voices = await fetch('/api/voices').then((res) => res.json()).catch(() => 
 form.voice.append(...voices.map(({ id, label }) => new Option(label, id)));
 if (!voices.some(({ id }) => id === settings.voice)) settings.voice = DEFAULT_SETTINGS.voice;
 showSettings();
+showGifts();
 
 const fromUrl = new URLSearchParams(location.search).get('user');
 $('username').value = fromUrl || localStorage.getItem(USERNAME_KEY) || '';

@@ -84,8 +84,26 @@ export function cleanName(user, blockedWords = '', replacements = []) {
   return UNKNOWN_NAME;
 }
 
+/** Khoá nhận diện một loại quà: ID của TikTok, hoặc tên nếu thiếu ID. Rỗng nếu thiếu cả hai. */
+export const giftKey = ({ giftId, giftName }) => (giftId && giftId !== '0' ? String(giftId) : giftName || '');
+
+/** Thêm quà vào danh sách nếu chưa có. Trả về true khi có thay đổi cần lưu. */
+export function rememberGift(gifts, event) {
+  const key = giftKey(event);
+  if (!key) return false;
+  const known = gifts.find((gift) => gift.key === key);
+  if (!known) {
+    gifts.unshift({ key, name: event.giftName, image: event.giftImage, diamonds: event.diamonds, say: '' });
+    return true;
+  }
+  // Lần đầu TikTok không gửi tên thì bổ sung khi có.
+  if (known.name || !event.giftName) return false;
+  known.name = event.giftName;
+  return true;
+}
+
 /** Trả về câu cần đọc, hoặc null nếu sự kiện này không nên đọc. */
-export function buildSpeech(event, settings) {
+export function buildSpeech(event, settings, gifts = []) {
   if (!settings[event.type]) return null;
   const values = { ten: cleanName(event.user, settings.blockedWords, settings.replacements) };
 
@@ -98,7 +116,8 @@ export function buildSpeech(event, settings) {
   }
   if (event.type === 'gift') {
     values.soluong = String(event.count);
-    values.qua = tidy(replaceWords(event.giftName, settings.replacements)) || 'món quà';
+    const say = gifts.find((gift) => gift.key === giftKey(event))?.say;
+    values.qua = tidy(say) || tidy(replaceWords(event.giftName, settings.replacements)) || 'món quà';
   }
   const template = settings.templates[event.type] || DEFAULT_SETTINGS.templates[event.type];
   const sentence = template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);

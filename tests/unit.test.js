@@ -5,7 +5,7 @@ import { GiftStreaks } from '../lib/gift-streak.js';
 import { LiveRoom, toGift } from '../lib/live-room.js';
 import { createSynthesizer, escapeXml, splitText } from '../lib/tts.js';
 import { resolveUsername } from '../lib/username.js';
-import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech, cleanName, hasBlockedWord, replaceWords } from '../public/speech.js';
+import { DEFAULT_SETTINGS, SpeechQueue, buildSpeech, cleanName, hasBlockedWord, rememberGift, replaceWords } from '../public/speech.js';
 
 const user = { name: 'Lan Anh', username: 'lananh' };
 
@@ -175,4 +175,24 @@ test('thay từ áp dụng cho bình luận, tên quà và tên người; từ c
   assert.equal(buildSpeech({ type: 'gift', user, giftName: 'Rose', count: 2 }, settings), 'Cảm ơn Lan Anh đã tặng 2 hoa hồng');
   assert.equal(buildSpeech({ type: 'comment', user, text: 'ĐM hay' }, settings), 'Lan Anh nói: trời ơi hay');
   assert.equal(buildSpeech({ type: 'follow', user: { name: '★Bin' } }, settings), 'Cảm ơn sao Bin đã theo dõi kênh');
+});
+
+test('mỗi quà chỉ lưu một lần và được đọc theo tên đã đặt', () => {
+  const gifts = [];
+  const rose = { type: 'gift', user, giftId: '5655', giftName: 'Rose', count: 3, diamonds: 1 };
+  assert.equal(rememberGift(gifts, rose), true);
+  assert.equal(rememberGift(gifts, rose), false);
+  assert.equal(rememberGift(gifts, { giftId: '', giftName: '' }), false);
+  assert.equal(gifts.length, 1);
+  assert.equal(buildSpeech(rose, DEFAULT_SETTINGS, gifts), 'Cảm ơn Lan Anh đã tặng 3 Rose');
+  gifts[0].say = 'bông hồng';
+  assert.equal(buildSpeech(rose, DEFAULT_SETTINGS, gifts), 'Cảm ơn Lan Anh đã tặng 3 bông hồng');
+});
+
+test('quà lưu lúc thiếu tên được bổ sung tên sau, giữ nguyên tên đọc', () => {
+  const gifts = [];
+  rememberGift(gifts, { giftId: '7', giftName: '' });
+  gifts[0].say = 'quà lạ';
+  assert.equal(rememberGift(gifts, { giftId: '7', giftName: 'Cap' }), true);
+  assert.deepEqual([gifts.length, gifts[0].name, gifts[0].say], [1, 'Cap', 'quà lạ']);
 });

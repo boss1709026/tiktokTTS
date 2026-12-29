@@ -22,6 +22,8 @@ Mở `http://localhost:3000/?user=tenkenh` để tự kết nối, tiện khi d�
 - `lib/tts.js` tạo giọng bằng Microsoft Edge TTS, lỗi thì chuyển sang Google. Không cần khoá API.
 - `public/speech.js` thay từ theo bảng của bạn (ví dụ "ko" thành "không"), lọc emoji, link, từ cấm và xếp hàng đợi: quà trước, theo dõi và chia sẻ sau, bình luận cuối.
 
+Quà đã nhận, bảng thay từ và các cài đặt khác được lưu trong trình duyệt đang mở trang.
+
 ## Cấu hình (tuỳ chọn)
 
 | Biến môi trường | Ý nghĩa |
