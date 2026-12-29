@@ -28,7 +28,7 @@ Mở `http://localhost:3000/?user=tenkenh` để tự kết nối, tiện khi d�
 | --- | --- |
 | `PORT` | Cổng web, mặc định `3000` |
 | `EULER_API_KEY` | Khoá từ [eulerstream.com](https://www.eulerstream.com), dùng khi bị báo giới hạn lượt kết nối |
-| `HTTPS_PROXY` | Proxy, nếu mạng của bạn bắt buộc |
+| `HTTPS_PROXY` | Proxy, nếu mạng của bạn bắt buộc. Đặt kèm `NODE_USE_ENV_PROXY=1` |
 
 ## Lưu ý
 
